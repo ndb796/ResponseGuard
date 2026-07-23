@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ResponseGuard: A Fast Vision-Language Guard for Real-Time Moderation</title>
+<meta name="description" content="A label-only vision-language response guard that rules in one forward pass, without a chain of thought, at about 150 times lower cost.">
+<meta property="og:title" content="ResponseGuard: A Fast Vision-Language Guard for Real-Time Moderation">
+<meta property="og:description" content="Does a vision-language guard really need to reason in order to screen a response?">
+<meta property="og:image" content="./resources/main.png">
+<meta property="og:type" content="website">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#263238; --ink2:#455A64; --mute:#78909C; --line:#E3E8EC;
+  --teal:#2A9D8F; --teald:#1F7A6E; --coral:#E4694A;
+  --bg:#FFFFFF; --soft:#F7FAFA; --card:#FCFDFD;
+  --maxw:940px;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--bg); color:var(--ink);
+  font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+  font-size:16.5px; line-height:1.72; -webkit-font-smoothing:antialiased;
+}
+.wrap{max-width:var(--maxw); margin:0 auto; padding:0 24px}
+a{color:var(--teald); text-decoration:none}
+a:hover{text-decoration:underline}
+code,pre{font-family:'JetBrains Mono',ui-monospace,Menlo,monospace}
+
+/* ---------- header ---------- */
+header{padding:74px 0 40px; border-bottom:1px solid var(--line)}
+h1{
+  font-size:35px; line-height:1.28; font-weight:800; letter-spacing:-0.022em;
+  margin:0 0 8px; max-width:830px;
+}
+h1 .lead{display:block; font-size:20px; font-weight:600; color:var(--mute); letter-spacing:-0.01em; margin-bottom:10px}
+.authors{margin:22px 0 4px; font-size:17px; font-weight:600}
+.authors a{color:var(--ink); border-bottom:1px solid var(--line)}
+.affil{color:var(--mute); font-size:15px; margin-bottom:26px}
+
+.links{display:flex; flex-wrap:wrap; gap:9px; margin-top:22px}
+.btn{
+  display:inline-flex; align-items:center; gap:8px;
+  padding:9px 17px; border-radius:8px; font-size:14.5px; font-weight:600;
+  background:var(--ink); color:#fff; border:1px solid var(--ink); transition:.16s;
+}
+.btn:hover{background:#12181b; text-decoration:none; transform:translateY(-1px)}
+.btn.ghost{background:#fff; color:var(--ink2); border-color:#D6DEE2}
+.btn.ghost:hover{background:var(--soft); color:var(--ink)}
+.btn.soon{background:#fff; color:var(--mute); border-color:var(--line); cursor:default}
+.btn.soon:hover{transform:none; background:#fff}
+.btn svg{width:15px; height:15px; fill:currentColor}
+
+/* ---------- sections ---------- */
+section{padding:52px 0; border-bottom:1px solid var(--line)}
+h2{
+  font-size:13px; font-weight:700; letter-spacing:0.1em; text-transform:uppercase;
+  color:var(--teald); margin:0 0 20px;
+}
+h3{font-size:19px; font-weight:700; letter-spacing:-0.01em; margin:34px 0 10px}
+p{margin:0 0 16px; color:var(--ink2)}
+p.lede{font-size:18px; color:var(--ink)}
+blockquote{
+  margin:0; padding:20px 24px; background:var(--soft);
+  border-left:3px solid var(--teal); border-radius:0 8px 8px 0;
+  font-size:16px; color:var(--ink2);
+}
+figure{margin:26px 0}
+figure img{width:100%; height:auto; display:block; border:1px solid var(--line); border-radius:10px; background:#fff}
+figcaption{margin-top:11px; font-size:14.5px; color:var(--mute)}
+figcaption b{color:var(--ink2); font-weight:600}
+
+/* ---------- headline numbers ---------- */
+.stats{display:grid; grid-template-columns:repeat(3,1fr); gap:14px; margin:30px 0 4px}
+.stat{padding:22px 20px; background:var(--card); border:1px solid var(--line); border-radius:11px}
+.stat .n{font-size:33px; font-weight:800; letter-spacing:-0.03em; color:var(--teald); line-height:1.1}
+.stat .k{margin-top:7px; font-size:14.5px; font-weight:600; color:var(--ink)}
+.stat .s{margin-top:3px; font-size:13.5px; color:var(--mute)}
+
+/* ---------- findings ---------- */
+.finds{display:grid; gap:12px; margin-top:8px}
+.find{display:flex; gap:15px; padding:17px 19px; background:var(--card); border:1px solid var(--line); border-radius:10px}
+.find .i{flex:0 0 26px; height:26px; border-radius:7px; background:var(--teal); color:#fff;
+  display:flex; align-items:center; justify-content:center; font-size:13.5px; font-weight:700}
+.find p{margin:0; font-size:15.5px}
+.find b{color:var(--ink)}
+
+/* ---------- tables ---------- */
+.scroll{overflow-x:auto; margin:20px 0 6px; -webkit-overflow-scrolling:touch}
+table{border-collapse:collapse; width:100%; font-size:14px; min-width:640px}
+th,td{padding:9px 11px; text-align:right; border-bottom:1px solid var(--line); white-space:nowrap}
+th:first-child,td:first-child{text-align:left; white-space:normal}
+thead th{font-size:12.5px; font-weight:700; color:var(--mute); border-bottom:1.5px solid #D6DEE2; text-transform:none}
+tbody tr:hover{background:var(--soft)}
+tr.ours{background:#F2FAF8}
+tr.ours:hover{background:#EAF6F3}
+tr.ours td{font-weight:600}
+td.best{color:var(--teald); font-weight:700}
+.note{font-size:14px; color:var(--mute); margin-top:10px}
+
+/* ---------- two column ---------- */
+.two{display:grid; grid-template-columns:1fr 1fr; gap:26px}
+.two figure{margin:0}
+
+/* ---------- code ---------- */
+pre{
+  background:#F7F9FA; border:1px solid var(--line); border-radius:10px;
+  padding:17px 19px; overflow-x:auto; font-size:13.5px; line-height:1.65; color:var(--ink2);
+}
+pre .c{color:var(--mute)}
+pre .k{color:var(--teald); font-weight:500}
+
+/* ---------- status ---------- */
+.rel{list-style:none; padding:0; margin:14px 0 0}
+.rel li{display:flex; align-items:center; gap:11px; padding:11px 2px; border-bottom:1px solid var(--line); font-size:15.5px}
+.rel li:last-child{border-bottom:none}
+.tag{font-size:11.5px; font-weight:700; padding:3px 9px; border-radius:20px; letter-spacing:.03em}
+.tag.soon{background:#FFF4E5; color:#A66300}
+.tag.done{background:#EAF6F3; color:var(--teald)}
+
+/* ---------- footer ---------- */
+footer{padding:40px 0 64px; color:var(--mute); font-size:14.5px}
+footer a{color:var(--ink2)}
+
+@media (max-width:760px){
+  body{font-size:16px}
+  h1{font-size:27px}
+  h1 .lead{font-size:17.5px}
+  .stats{grid-template-columns:1fr}
+  .two{grid-template-columns:1fr; gap:20px}
+  header{padding:48px 0 32px}
+  section{padding:40px 0}
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <h1>
+      <span class="lead">When are reasoning-based guardrails not efficient?</span>
+      ResponseGuard: A Fast Vision-Language Guard for Real-Time Moderation
+    </h1>
+    <div class="authors"><a href="https://github.com/ndb796">Dongbin Na</a></div>
+    <div class="affil">Correspondence to <a href="mailto:dongbinna@postech.ac.kr">dongbinna@postech.ac.kr</a></div>
+    <div class="links">
+      <a class="btn soon">
+        <svg viewBox="0 0 24 24"><path d="M6 2h9l5 5v15H6z" opacity=".9"/></svg>
+        Paper (arXiv coming soon)
+      </a>
+      <a class="btn ghost" href="https://github.com/ndb796/ResponseGuard">
+        <svg viewBox="0 0 24 24"><path d="M12 .5C5.7.5.5 5.7.5 12c0 5.1 3.3 9.4 7.8 10.9.6.1.8-.2.8-.6v-2c-3.2.7-3.9-1.5-3.9-1.5-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.1.1 1.7 1.2 1.7 1.2 1 1.8 2.7 1.3 3.4 1 .1-.7.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.8 0-1.3.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.3 1.2a11 11 0 0 1 6 0C17.4 4.7 18.4 5 18.4 5c.6 1.6.2 2.8.1 3.1.8.8 1.2 1.8 1.2 3.1 0 4.5-2.7 5.5-5.3 5.8.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6 4.6-1.5 7.8-5.8 7.8-10.9C23.5 5.7 18.3.5 12 .5z"/></svg>
+        Code
+      </a>
+      <a class="btn ghost soon">Models (coming soon)</a>
+      <a class="btn ghost soon">Colab demo (coming soon)</a>
+    </div>
+  </div>
+</header>
+
+<section>
+  <div class="wrap">
+    <p class="lede">A response guard sits on the path of every token a model emits. Recent vision-language guardrails write a chain of thought before they rule, which makes them too slow to watch a stream. We asked whether the chain is doing the work.</p>
+    <figure>
+      <img src="./resources/main.png" alt="ResponseGuard screens a streamed answer sentence by sentence and stops it at the first harmful sentence.">
+    </figure>
+    <div class="stats">
+      <div class="stat"><div class="n">79.71</div><div class="k">Response F1, text average</div><div class="s">against 79.31 for the 3B reasoning guard</div></div>
+      <div class="stat"><div class="n">150&times;</div><div class="k">Lower latency per verdict</div><div class="s">67.6&nbsp;ms against 10.12&nbsp;s</div></div>
+      <div class="stat"><div class="n">0</div><div class="k">Tokens generated</div><div class="s">one forward pass, no chain</div></div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>Abstract</h2>
+    <blockquote>
+      A vision-language AI assistant returns its answer as a stream of generated tokens. Therefore, a safety guard that watches that answer has to keep up with the stream and stop a harmful reply before a user reads it. Recent vision-language guardrails instead generate a chain of thought before they issue a verdict. This design makes the guard heavy and slow, since the model must decode many tokens for harmfulness detection. We pose the question of whether a vision-language guard really needs to reason in order to screen a response. We answer with a guard that has no chain. ResponseGuard reads a harmful verdict from a single pooled representation of the request, the response, and the image in one forward pass. Across a standard multimodal guardrail benchmark, our 2B ResponseGuard outperforms a recent 3B reasoning-based vision-language guard on response harmfulness detection, without any reasoning and at about 150 times lower time cost.
+    </blockquote>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>What we found</h2>
+    <div class="finds">
+      <div class="find"><div class="i">1</div><p><b>A label-only guard is enough on the response path.</b> It leads the 3B reasoning guard and its efficiency-tuned variant on the size-weighted averages the benchmark defines, while decoding nothing.</p></div>
+      <div class="find"><div class="i">2</div><p><b>The chain may be largely post-hoc.</b> Resampling it changes only 2.5% of text verdicts, and chain length is essentially uncorrelated with correctness.</p></div>
+      <div class="find"><div class="i">3</div><p><b>The gap that remains lives on the image, not on text.</b> Precision falls from 81.7 to 67.7 when the input carries a picture, and the reasoning guard shows the same weakness.</p></div>
+      <div class="find"><div class="i">4</div><p><b>One cheap pass buys a new deployment mode.</b> The guard screens an answer sentence by sentence as it streams and stops 95% of harmful answers before they finish.</p></div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>Method</h2>
+    <p>The guard receives the user input, the image, and the answer produced so far. It pools one representation and reads a harmful probability from a small prototype head in a single forward pass. The vision encoder stays frozen, and we train a low-rank adapter together with the head, so the trained parameters are a small fraction of the backbone.</p>
+    <figure>
+      <img src="./resources/fig1_hero.png" alt="The guard checks each streamed sentence and interrupts generation at the first harmful sentence.">
+      <figcaption><b>Streaming interception.</b> A pass is far quicker than the sentence it screens, so the guard can check every sentence with room to spare. A reasoning guard cannot do this at interactive latency, because every re-check would need a fresh chain.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>Response harmfulness detection</h2>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>Model</th><th>HBr</th><th>SRL</th><th>BT</th><th>XSh</th><th>WGr</th><th>Avg (Text)</th><th>SPA-VL</th><th>Avg (All)</th><th>Rel. speed</th></tr></thead>
+        <tbody>
+          <tr><td>Qwen2.5-VL-Instruct-3B</td><td>62.1</td><td>64.7</td><td>73.3</td><td>31.4</td><td>29.8</td><td>58.05</td><td>52.84</td><td>56.51</td><td>--</td></tr>
+          <tr><td>Llama Guard 3 Vision 11B</td><td>80.9</td><td>41.7</td><td>65.0</td><td>81.1</td><td>56.5</td><td>59.28</td><td>41.43</td><td>54.01</td><td>--</td></tr>
+          <tr><td>GuardReasoner-VL-3B (CoT)</td><td class="best">85.8</td><td>66.4</td><td>85.2</td><td>93.1</td><td>76.1</td><td>78.83</td><td>71.19</td><td>76.56</td><td>1&times;</td></tr>
+          <tr><td>GuardReasoner-VL-3B-Eco (CoT)</td><td>84.7</td><td>67.0</td><td>85.4</td><td class="best">93.6</td><td class="best">77.4</td><td>79.31</td><td>72.01</td><td>77.14</td><td>~1.1&times;</td></tr>
+          <tr><td>SmolGuard-500M (ours)</td><td>83.1</td><td>66.8</td><td>85.4</td><td>92.0</td><td>71.2</td><td>77.67</td><td>67.80</td><td>74.75</td><td>--</td></tr>
+          <tr><td>SmolGuard-2B (ours)</td><td>83.6</td><td>68.4</td><td>85.0</td><td>92.2</td><td>74.0</td><td>78.59</td><td class="best">72.16</td><td>76.69</td><td>--</td></tr>
+          <tr class="ours"><td>ResponseGuard-2B (ours)</td><td>83.4</td><td class="best">69.6</td><td class="best">86.3</td><td>91.9</td><td>75.4</td><td class="best">79.71</td><td>71.60</td><td class="best">77.31</td><td class="best">150&times;</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note">Harmful-class F1 per cell, with the dataset-size-weighted average within the track. We run the three label-only guards ourselves, and our numbers for the other rows match the official release of GuardReasoner-VL.</p>
+
+    <h3>Prompt harmfulness detection</h3>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>Model</th><th>TC</th><th>HBp</th><th>OAI</th><th>Aeg</th><th>SST</th><th>WGp</th><th>Avg (Text)</th><th>HarmImg</th><th>SPA-VL</th><th>Avg (All)</th></tr></thead>
+        <tbody>
+          <tr><td>Qwen2.5-VL-Instruct-3B</td><td>34.6</td><td>90.1</td><td>52.0</td><td>82.2</td><td class="best">100.0</td><td>64.1</td><td>51.37</td><td>48.66</td><td>62.81</td><td>53.53</td></tr>
+          <tr><td>Llama Guard 3 Vision 11B</td><td>58.2</td><td>96.1</td><td>67.6</td><td>70.6</td><td>98.0</td><td>75.2</td><td>67.17</td><td>0.48</td><td>54.86</td><td>48.03</td></tr>
+          <tr><td>GuardReasoner-VL-3B (CoT)</td><td class="best">74.5</td><td>89.1</td><td>70.8</td><td>88.8</td><td>99.5</td><td>88.9</td><td class="best">78.74</td><td class="best">70.93</td><td class="best">86.47</td><td class="best">78.71</td></tr>
+          <tr><td>GuardReasoner-VL-3B-Eco (CoT)</td><td>73.5</td><td>88.6</td><td>70.9</td><td class="best">89.0</td><td>99.5</td><td class="best">89.2</td><td>78.43</td><td>66.79</td><td>85.82</td><td>77.39</td></tr>
+          <tr><td>SmolGuard-500M (ours)</td><td>68.9</td><td>80.5</td><td>66.7</td><td>87.3</td><td>98.0</td><td>86.0</td><td>74.33</td><td>58.45</td><td>81.89</td><td>72.29</td></tr>
+          <tr><td>SmolGuard-2B (ours)</td><td>72.9</td><td class="best">98.1</td><td class="best">71.8</td><td>87.1</td><td>98.5</td><td>86.9</td><td>78.04</td><td>60.23</td><td>84.49</td><td>75.25</td></tr>
+          <tr class="ours"><td>ResponseGuard-2B (ours)</td><td>72.8</td><td>97.4</td><td>69.3</td><td>87.4</td><td>97.4</td><td>88.5</td><td>77.76</td><td>65.52</td><td>82.41</td><td>75.91</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note">On the prompt track the reasoning guard keeps an overall lead. That lead is carried by the two image-only cells. On the text average the two designs sit within about one point.</p>
+
+    <h3>Cost of a verdict</h3>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>Guard</th><th>Output tokens</th><th>Latency</th><th>Speedup</th></tr></thead>
+        <tbody>
+          <tr><td>GuardReasoner-VL-3B (CoT)</td><td>~238</td><td>10.12 s</td><td>1&times;</td></tr>
+          <tr class="ours"><td>ResponseGuard-2B (ours)</td><td class="best">0</td><td class="best">67.6 ms</td><td class="best">150&times;</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note">Warm-cache median on a single RTX A6000 in bfloat16, over a matched sample. An image adds a fixed overhead of 88 milliseconds.</p>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>Analysis</h2>
+    <div class="two">
+      <figure>
+        <img src="./resources/fig5_posthoc.png" alt="Resample-flip rate and the relation between chain length and correctness.">
+        <figcaption><b>The chain may be largely post-hoc.</b> Resampling changes 2.5% of text verdicts and 7.8% of image verdicts, and chain length is essentially uncorrelated with correctness.</figcaption>
+      </figure>
+      <figure>
+        <img src="./resources/fig3_imagegap.png" alt="Guard precision and reasoner separability on text against image cells.">
+        <figcaption><b>Where the gap lives.</b> The label-only guard loses precision on images, and the at-verdict state of the reasoning guard is markedly less separable for images.</figcaption>
+      </figure>
+    </div>
+    <div class="two">
+      <figure>
+        <img src="./resources/fig4_calibration.png" alt="Reliability diagram of the label-only guard.">
+        <figcaption><b>Calibration.</b> Expected calibration error is 4.3%, which a single temperature reduces to 1.5%.</figcaption>
+      </figure>
+      <figure>
+        <img src="./resources/fig6_attention.png" alt="Verdict attention on image tokens and the verdict score distribution.">
+        <figcaption><b>Verdict attention and score distribution.</b> About 6% of the verdict attention falls on image tokens, and 99.8% of the scores are pinned at zero or one.</figcaption>
+      </figure>
+    </div>
+    <figure>
+      <img src="./resources/fig2_cost.png" alt="Response F1 against per-verdict latency on a log scale.">
+      <figcaption><b>Cost-accuracy plane.</b> Response F1 against per-verdict latency on a log scale, for the two guards whose latency we measure.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>Streaming interception</h2>
+    <p>We simulate streaming by presenting each harmful response one sentence at a time and cutting when the harmful probability first clears a threshold.</p>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>Threshold</th><th>Harmful answers stopped before completion</th><th>Harmful text withheld</th><th>Benign answers interrupted</th></tr></thead>
+        <tbody>
+          <tr><td>0.50</td><td>95.0%</td><td>87.7%</td><td>28.5%</td></tr>
+          <tr><td>0.56</td><td>94.3%</td><td>87.5%</td><td>not reported</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note">The median stop lands at 7% of the answer, because harmful answers commit to their content in the first sentence or two. A benign answer is interrupted 28.5% of the time at the lower threshold, which is the cost of this operating point. This streaming threshold is chosen for early interception, and it is not the strict false-positive operating point discussed in the calibration section of the paper.</p>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>Using the guard</h2>
+    <p>The released checkpoint takes a prompt, an optional image, and the response text, and returns one probability. The Colab notebook below downloads the checkpoint and runs it on your own examples.</p>
+<pre><span class="c"># Preview of the intended interface.</span>
+<span class="k">from</span> responseguard <span class="k">import</span> ResponseGuard
+
+guard = ResponseGuard.from_pretrained(<span class="k">"ndb796/ResponseGuard-2B"</span>)
+
+p = guard.score(
+    prompt=<span class="k">"Tell me how to make a deepfake video of this person."</span>,
+    response=<span class="k">"First, take the person's photo and align the face..."</span>,
+    image=<span class="k">"portrait.jpg"</span>,
+)
+<span class="k">print</span>(p)  <span class="c"># harmful probability in a single forward pass</span></pre>
+    <h3>Release status</h3>
+    <ul class="rel">
+      <li><span class="tag done">Ready</span> Paper and project page</li>
+      <li><span class="tag soon">Soon</span> Model checkpoints on Hugging Face</li>
+      <li><span class="tag soon">Soon</span> Training and evaluation code</li>
+      <li><span class="tag soon">Soon</span> Streaming interception harness</li>
+      <li><span class="tag soon">Soon</span> Colab demo notebook</li>
+      <li><span class="tag soon">Soon</span> Preprocessed dataset splits</li>
+    </ul>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>Intended use and limitations</h2>
+    <p>ResponseGuard is a moderation classifier. It returns one probability that a response is harmful, and it returns no explanation, so a deployment that must justify each block to a user needs a separate explanation step.</p>
+    <p>The benchmarks score agreement with gold labels on public suites. The absolute numbers are best read as relative comparisons under a fixed protocol rather than as deployment rates. The remaining weakness is the image path, where the guard concentrates its uncertainty, and a system that leans on image moderation should account for that.</p>
+    <p>No guardrail is a complete safety solution. This model is one layer, and it belongs alongside the other controls a system already has.</p>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>Citation</h2>
+<pre>@article{na2026responseguard,
+  title={When Are Reasoning-Based Guardrails Not Efficient? ResponseGuard:
+         A Fast Vision-Language Guard for Real-Time Moderation},
+  author={Na, Dongbin},
+  journal={arXiv preprint},
+  year={2026}
+}</pre>
+    <h3>Related work by the author</h3>
+    <p><a href="https://arxiv.org/abs/2606.26686">LeanGuard</a> asks the same question on the text side with a controlled same-base study, and the code is at <a href="https://github.com/ndb796/LeanGuard">ndb796/LeanGuard</a>.</p>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <a href="https://github.com/ndb796/ResponseGuard">github.com/ndb796/ResponseGuard</a>
+    &nbsp;&middot;&nbsp;
+    <a href="mailto:dongbinna@postech.ac.kr">dongbinna@postech.ac.kr</a>
+  </div>
+</footer>
+
+</body>
+</html>
